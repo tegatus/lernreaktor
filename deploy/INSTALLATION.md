@@ -5,7 +5,7 @@ Für Ubuntu 26.04 LTS (auch 24.04) mit PostgreSQL, Gunicorn und nginx. Dauer: ca
 **Auf einem Server mit bereits laufendem Reverse-Proxy** (z. B. Caddy in Docker, der andere Seiten über ein
 Docker-Netzwerk anspricht statt über Host-Ports): Dieses Skript braucht die Ports 80/443 selbst und passt nicht.
 Siehe stattdessen `deploy/docker/` (Container-Variante mit eigenem Postgres, die sich ins bestehende
-Docker-Netzwerk einhängt).
+Docker-Netzwerk einhängt) und den Abschnitt [Docker-Variante](#docker-variante-server-mit-caddy-im-rootless-docker).
 
 ## Was eingerichtet wird
 
@@ -76,6 +76,76 @@ Neue Tabellen und Spalten werden beim Start automatisch ergänzt.
 ```bash
 sudo /opt/lernreaktor/deploy/update.sh
 ```
+
+Gibt es `deploy/docker/.env`, erkennt das Skript die Docker-Variante und ruft `deploy/docker/update.sh` auf
+(siehe nächster Abschnitt).
+
+## Docker-Variante (Server mit Caddy im rootless Docker)
+
+Auf einem Server, auf dem ein Reverse-Proxy (Caddy) in einem **rootless Docker** eines anderen Benutzers läuft,
+läuft LernReaktor als Container im selben Docker: `lernreaktor` (App, gebaut aus `/opt/lernreaktor`) und
+`lernreaktor-db` (PostgreSQL 18). Uploads liegen im Volume `lernreaktor_data` (`/data` im Container), die Datenbank
+im Volume `lernreaktor_db_data`. Der systemd-Dienst `lernreaktor` und das lokale PostgreSQL der bare-metal-Variante
+werden dabei **nicht** verwendet.
+
+| Teil | Wo |
+|---|---|
+| Programmcode (Build-Kontext) | `/opt/lernreaktor` |
+| Compose-Datei, Secrets | `/opt/lernreaktor/deploy/docker/compose.yaml`, `.env` (nicht im Repo) |
+| Docker-Besitzer für die Skripte | `/etc/lernreaktor/docker.env`: `LERNREAKTOR_DOCKER_USER=<benutzer>` |
+| Sicherung | `sudo lernreaktor-backup` → `/var/backups/lernreaktor`, täglich per `lernreaktor-backup.timer` |
+
+Alle Docker-Befehle laufen als Besitzer des rootless Docker. Kurzform für die Befehle unten (als root):
+
+```bash
+source /etc/lernreaktor/docker.env; U=$LERNREAKTOR_DOCKER_USER; D=$(id -u $U)
+dk() { runuser -u $U -- env XDG_RUNTIME_DIR=/run/user/$D DOCKER_HOST=unix:///run/user/$D/docker.sock docker "$@"; }
+```
+
+### Einrichten (einmalig)
+
+1. Code holen: `sudo git clone https://github.com/tegatus/lernreaktor.git /opt/lernreaktor`
+2. `deploy/docker/.env` aus `.env.example` anlegen (`SECRET_KEY` und `POSTGRES_PASSWORD` mit `openssl rand -hex 32`),
+   für den Docker-Besitzer lesbar, sonst für niemanden.
+3. Docker-Besitzer festhalten: `echo LERNREAKTOR_DOCKER_USER=<benutzer> | sudo tee /etc/lernreaktor/docker.env`
+4. Starten (Netzwerk `web` von Caddy muss existieren): `dk compose --project-directory /opt/lernreaktor/deploy/docker up -d --build`
+5. In Caddy die Domain auf `lernreaktor:8000` weiterleiten.
+6. Sicherung einrichten:
+   ```bash
+   sudo install -m 700 /opt/lernreaktor/deploy/docker/backup.sh /usr/local/sbin/lernreaktor-backup
+   sudo cp /opt/lernreaktor/deploy/lernreaktor-backup.service /opt/lernreaktor/deploy/lernreaktor-backup.timer /etc/systemd/system/
+   sudo systemctl daemon-reload && sudo systemctl enable --now lernreaktor-backup.timer
+   ```
+7. Konten: `dk exec -it lernreaktor flask --app run create-lp vorname.name "Vorname Name"`,
+   `dk exec lernreaktor flask --app run set-admin vorname.name`
+
+### Aktualisieren
+
+```bash
+sudo /opt/lernreaktor/deploy/update.sh
+```
+Ablauf: Sicherung (`lernreaktor-backup`) → `git pull --ff-only` → `docker compose up -d --build app` (nur der
+App-Container wird neu gebaut, die Datenbank läuft weiter) → Kontrolle der Anmeldeseite im Container.
+Neue Tabellen/Spalten ergänzt die App beim Start selbst.
+
+### Sicherung zurückspielen
+
+```bash
+dk stop lernreaktor
+sudo cat /var/backups/lernreaktor/datenbank_DATUM.dump | dk exec -i lernreaktor-db pg_restore -U lernreaktor -d lernreaktor --clean --if-exists --no-owner
+dk start lernreaktor
+sudo cat /var/backups/lernreaktor/dateien_DATUM.tar.gz | dk exec -i lernreaktor tar -xz -C /data
+```
+
+### Fehlersuche
+
+| Frage | Befehl |
+|---|---|
+| Laufen die Container? | `dk ps --filter name=lernreaktor` |
+| Fehlermeldungen der App | `dk logs --tail 100 lernreaktor` |
+| Antwortet die App? | `dk exec lernreaktor python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/login').status)"` |
+| Datenbank direkt | `dk exec -it lernreaktor-db psql -U lernreaktor` |
+| Sicherungs-Timer | `systemctl list-timers lernreaktor-backup.timer` |
 
 ## KI-Assistent einschalten (optional)
 

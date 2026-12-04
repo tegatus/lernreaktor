@@ -17,14 +17,21 @@ einzige gemeinsame Quelle der Wahrheit. Commit-Nachrichten auf Deutsch.
 
 ## Server (Produktion)
 
-- Server: `200.234.64.62`, App unter `/opt/lernreaktor` (gehört root), Aktualisierung mit
-  `sudo /opt/lernreaktor/deploy/update.sh` (holt per `git pull --ff-only` von GitHub).
+- Server: `200.234.64.62`, Code unter `/opt/lernreaktor` (gehört root). Aktualisierung mit
+  `sudo /opt/lernreaktor/deploy/update.sh` (Sicherung → `git pull --ff-only` → Container neu bauen → Kontrolle).
+- **Betrieb seit 23.11.2026 als Docker-Container** (Docker-Variante, siehe `deploy/INSTALLATION.md`): Container
+  `lernreaktor` (App, gebaut aus `/opt/lernreaktor`) und `lernreaktor-db` (PostgreSQL 18) laufen im **rootless
+  Docker des Nutzers `ahadi`**, zusammen mit dessen Caddy (Ports 80/443) und dessen eigenen Containern (`ahadi`,
+  `ahadi-postgres`, `caddy`). Der systemd-Dienst `lernreaktor`, das lokale PostgreSQL (Port 5432) und
+  `/var/lib/lernreaktor` stammen von der früheren bare-metal-Installation und werden **nicht** benutzt.
+- Docker-Befehle als `ahadi` (Besitzer in `/etc/lernreaktor/docker.env`), Hilfsfunktion `dk` siehe
+  `deploy/INSTALLATION.md`. **Nur die Container `lernreaktor` und `lernreaktor-db` betreffen; `ahadi`,
+  `ahadi-postgres` und `caddy` nie anfassen** (anderer Dienst).
 - Der Server ist **Ziel, nicht Arbeitsplatz**: Code nur lokal ändern → GitHub → auf dem Server pullen.
   Nicht auf dem Server editieren oder committen, keine Dateien per scp hochkopieren.
-- Lesen/Diagnose (Logs, Status) ist ok. Alles, was den Live-Betrieb verändert (Dienste neu starten, Updates,
-  Migrationen, nginx, Datenbank), nur nach ausdrücklicher Bestätigung.
-- Ports 80/443 belegt ein rootless Docker des Nutzers `ahadi` (anderer Dienst auf demselben Server) – nicht
-  anfassen.
+- Lesen/Diagnose (Logs, Status, `docker ps`) ist ok. Alles, was den Live-Betrieb verändert (Container neu bauen
+  oder starten, Updates, Migrationen, Caddy, Datenbank), nur nach ausdrücklicher Bestätigung – und immer zuerst
+  `sudo lernreaktor-backup`.
 - SSH-Zugang ist rechnerspezifisch und gehört **nicht ins Repo**: Host-Alias `lernreaktor` in `~/.ssh/config`
   des jeweiligen Rechners (Nutzer `simon_claude`). Optional als Git-Remote für den Server-Check im Hook:
   ```

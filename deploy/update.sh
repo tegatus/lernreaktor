@@ -4,6 +4,10 @@
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "Bitte mit sudo ausführen." >&2; exit 1; }
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Docker-Variante (deploy/docker/.env vorhanden): dortiges Update-Skript verwenden
+if [[ -f "$APP_DIR/deploy/docker/.env" ]]; then
+  exec "$APP_DIR/deploy/docker/update.sh" "$@"
+fi
 dienst() {
   if [[ -d /run/systemd/system ]]; then systemctl "$@"; else echo "   (systemd nicht aktiv – übersprungen: systemctl $*)"; fi
 }
