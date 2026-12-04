@@ -39,7 +39,7 @@ online korrigierte Rückmeldung. Lehrpersonen generieren aus derselben Datenbank
   `ANTHROPIC_API_KEY` gesetzt ist – siehe unten. Lernziele ohne Aufgabe haben in der Übersicht einen «+ Aufgabe»-Knopf.
 - **Aufgabenverwaltung**: einfache Auszeichnung (fett, Listen, Tabellen, tief-/hochgestellt), Punkte, K-Stufe,
   Antwortfeld, Verwendung (*Übung & Prüfung*, *nur Übung*, *nur Prüfung* – Letztere sehen Lernende nie), PDF-Vorschau,
-  Duplizieren als Variante, JSON-Export/-Import zum Austausch zwischen Lehrpersonen (ohne Bilddateien).
+  Duplizieren als Variante, JSON-Export/-Import zum Austausch zwischen Lehrpersonen (ohne Bilddateien). Mit dem Feld `extern_id` (stabile ID aus einem externen Werkzeug) aktualisiert ein erneuter Import die bestehende Aufgabe, statt eine Kopie anzulegen.
 - **Lernziele**: Import direkt aus dem PDF «Lernziele konkret» (oder eingefügtem Text). Erkannt werden Einträge wie
   `14. Ich kann … (a.4.1, a.4.2, K2)`. Übersicht zeigt, welche Lernziele noch **keine** Aufgabe haben.
 - **BiVo-Kompetenzen**: Import aus der Excel-Liste; Übersicht mit Abdeckung durch Aufgaben.

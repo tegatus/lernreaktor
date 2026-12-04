@@ -157,6 +157,8 @@ def aufgabe_aus_dict(d, aufgabe=None):
                  "antwortraum_cm", "verwendung"):
         if feld in d:
             setattr(a, feld, d[feld])
+    if d.get("extern_id"):
+        a.extern_id = str(d["extern_id"])
     a.typ = d.get("typ") or "frei"
     a.daten = json.dumps(d.get("daten") or {}, ensure_ascii=False)
     themen = []
@@ -185,9 +187,15 @@ def aufgabe_aus_dict(d, aufgabe=None):
 
 
 def import_aufgaben(liste):
-    n = 0
+    """Importiert Aufgaben aus JSON. Mit «extern_id» wird eine bestehende Aufgabe aktualisiert (Upsert),
+    sonst neu angelegt. Gibt (neu, aktualisiert) zurück."""
+    neu = aktualisiert = 0
     for d in liste:
-        aufgabe_aus_dict(d)
-        n += 1
+        bestehend = Aufgabe.query.filter_by(extern_id=str(d["extern_id"])).first() if d.get("extern_id") else None
+        aufgabe_aus_dict(d, bestehend)
+        if bestehend:
+            aktualisiert += 1
+        else:
+            neu += 1
     db.session.commit()
-    return n
+    return neu, aktualisiert

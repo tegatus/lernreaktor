@@ -446,8 +446,8 @@ def aufgaben_import():
     f = request.files.get("datei")
     try:
         daten = json.load(f)
-        n = importers.import_aufgaben(daten)
-        flash(f"{n} Aufgaben importiert.", "ok")
+        neu, aktualisiert = importers.import_aufgaben(daten)
+        flash(f"Aufgaben importiert: {neu} neu, {aktualisiert} aktualisiert.", "ok")
     except Exception as e:  # noqa: BLE001 – Rückmeldung an die Lehrperson
         db.session.rollback()
         flash(f"Import fehlgeschlagen: {e}", "fehler")

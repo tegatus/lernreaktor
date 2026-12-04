@@ -176,6 +176,9 @@ class Aufgabe(db.Model):
     typ = db.Column(db.String(12), default="frei", nullable=False)   # siehe aufgabentypen.TYPEN
     daten = db.Column(db.Text, default="{}", nullable=False)         # strukturierte Daten des Typs (JSON)
     aktiv = db.Column(db.Boolean, default=True, nullable=False)
+    # Stabile ID aus einem externen Werkzeug (z. B. «qpcr-U-a9-2»): der JSON-Import aktualisiert dann
+    # die bestehende Aufgabe, statt eine Kopie anzulegen.
+    extern_id = db.Column(db.String(80), unique=True, index=True)
     erstellt_am = db.Column(db.DateTime, default=now)
     geaendert_am = db.Column(db.DateTime, default=now, onupdate=now)
 
@@ -198,6 +201,7 @@ class Aufgabe(db.Model):
             "themen": [t.name for t in self.themen],
             "leistungsziele": [l.code for l in self.leistungsziele],
             "lernziele": [f"{l.thema.name}|{l.kuerzel}" for l in self.lernziele],
+            "extern_id": self.extern_id,
         }
 
 
@@ -512,6 +516,10 @@ SPALTEN_NACHTRAG = [  # (Tabelle, Spalte, DDL) – für bestehende Datenbanken o
     ("user", "passwort_aendern", "BOOLEAN NOT NULL DEFAULT FALSE"),
     ("blatt_aufgabe", "niveau", "INTEGER"),
     ("user", "ist_admin", "BOOLEAN NOT NULL DEFAULT FALSE"),
+    ("aufgabe", "extern_id", "VARCHAR(80)"),
+]
+INDEX_NACHTRAG = [  # (Tabelle, Indexname, DDL) – ALTER TABLE ADD COLUMN kann in SQLite kein UNIQUE
+    ("aufgabe", "ix_aufgabe_extern_id", "CREATE UNIQUE INDEX IF NOT EXISTS ix_aufgabe_extern_id ON aufgabe (extern_id)"),
 ]
 
 
@@ -522,4 +530,7 @@ def spalten_ergaenzen():
         if tabelle in insp.get_table_names() and spalte not in {c["name"] for c in insp.get_columns(tabelle)}:
             q = db.engine.dialect.identifier_preparer.quote  # «user» ist in PostgreSQL reserviert
             db.session.execute(db.text(f"ALTER TABLE {q(tabelle)} ADD COLUMN {q(spalte)} {ddl}"))
+    for tabelle, _name, ddl in INDEX_NACHTRAG:
+        if tabelle in insp.get_table_names():
+            db.session.execute(db.text(ddl))
     db.session.commit()
